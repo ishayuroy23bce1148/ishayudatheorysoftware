@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleep & Stress Analysis Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&family=Playfair+Display:wght@700;800;900&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1e3c72;
+            --secondary: #2a5298;
+            --accent: #ff6b6b;
+            --success: #4ecdc4;
+            --warning: #ffd93d;
+            --danger: #ff6b6b;
+            --light: #f7f9fc;
+            --dark: #0f1419;
+            --gradient1: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            --gradient2: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient3: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --chatbot-primary: #667eea;
+            --chatbot-accent: #764ba2;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--light);
+            color: var(--dark);
+            overflow-x: hidden;
+        }
+
+        /* =============================================
+           CHATBOT STYLES (added from Code 2)
+        ============================================= */
+        .chatbot-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 420px;
+            height: 600px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            z-index: 9999;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
+            transform: translateY(20px) scale(0.95);
+        }
+
+        .chatbot-container.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+        }
+
+        .chatbot-header {
+            background: var(--gradient2);
+            color: white;
+            padding: 20px;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .chatbot-header h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chatbot-header-icon {
+            font-size: 1.4rem;
+        }
+
+        .chatbot-close {
+            background: rgba(255, 255, 255, 0.3);
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .chatbot-close:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: rotate(90deg);
+        }
+
+        .chatbot-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fb;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .chatbot-messages::-webkit-scrollbar { width: 6px; }
+        .chatbot-messages::-webkit-scrollbar-track { background: #e0e0e0; border-radius: 10px; }
+        .chatbot-messages::-webkit-scrollbar-thumb { background: var(--chatbot-primary); border-radius: 10px; }
+
+        .message {
+            display: flex;
+            gap: 10px;
+            animation: messageSlide 0.3s ease;
+        }
+
+        @keyframes messageSlide {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.bot  { justify-content: flex-start; }
+        .message.user { justify-content: flex-end; }
+
+        .message-content {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.93rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .message.bot .message-content {
+            background: white;
+            color: var(--dark);
+            border-left: 4px solid var(--chatbot-primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .message.user .message-content {
+            background: var(--gradient2);
+            color: white;
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+
+        .message.bot  .message-avatar { background: rgba(102, 126, 234, 0.1); }
+        .message.user .message-avatar { background: var(--gradient2); color: white; }
+
+        .chatbot-input-area {
+            padding: 16px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            background: white;
+            border-radius: 0 0 16px 16px;
+        }
+
+        .chatbot-input {
+            flex: 1;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            padding: 10px 16px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .chatbot-input:focus {
+            outline: none;
+            border-color: var(--chatbot-primary);
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .chatbot-send {
+            background: var(--gradient2);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .chatbot-send:hover  { transform: scale(1.1); }
+        .chatbot-send:active { transform: scale(0.95); }
+
+        .chatbot-toggle {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: var(--gradient2);
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s;
+            z-index: 9998;
+            animation: bounceChatbot 3s ease-in-out infinite;
+        }
+
+        .chatbot-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 12px 32px rgba(102, 126, 234, 0.5);
+        }
+
+        @keyframes bounceChatbot {
+            0%, 100% { transform: translateY(0); }
+            50%       { transform: translateY(-8px); }
+        }
+
+        .chatbot-toggle.hidden { display: none; }
+
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 12px 16px;
+            background: white;
+            border-left: 4px solid var(--chatbot-primary);
+            border-radius: 12px;
+            width: 70px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--chatbot-primary);
+            border-radius: 50%;
+            animation: typingBounce 1.2s infinite;
+        }
+
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingBounce {
+            0%, 100% { transform: translateY(0);    opacity: 0.4; }
+            50%       { transform: translateY(-6px); opacity: 1;   }
+        }
+
+        /* =============================================
+           LOGIN PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .auth-container {
+            display: flex;
+            min-height: 100vh;
+            background: var(--gradient1);
+        }
+
+        .auth-left {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            color: white;
+        }
+
+        .auth-left h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 4.5rem;
+            font-weight: 900;
+            line-height: 1.1;
+            margin-bottom: 20px;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .auth-left p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .auth-features {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .auth-features li {
+            list-style: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1rem;
+        }
+
+        .auth-features .icon {
+            width: 30px;
+            height: 30px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .auth-right {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            background: white;
+        }
+
+        .auth-form {
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .auth-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 40px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .auth-tabs button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: none;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #999;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .auth-tabs button.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--dark);
+            font-size: 0.95rem;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: 'Poppins', sans-serif;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(30, 60, 114, 0.05);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Poppins', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: var(--gradient1);
+            color: white;
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(30, 60, 114, 0.4);
+        }
+
+        .auth-footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .auth-footer a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* =============================================
+           MAIN DASHBOARD  (Code 1 — unchanged)
+        ============================================= */
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: var(--gradient1);
+            color: white;
+            padding: 30px 20px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            box-shadow: 5px 0 20px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .logo {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .sidebar-nav a {
+            padding: 14px 16px;
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            border-radius: 10px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .sidebar-nav a:hover,
+        .sidebar-nav a.active {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .main-content {
+            margin-left: 280px;
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            max-height: 100vh;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            background: white;
+            padding: 20px 30px;
+            border-radius: 16px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .topbar h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            font-weight: 800;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--gradient2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* =============================================
+           DASHBOARD HOME PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .card-icon  { font-size: 3rem; margin-bottom: 15px; }
+
+        .card h3 {
+            font-size: 0.95rem;
+            color: #999;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .card-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .card-subtext { font-size: 0.9rem; color: #999; }
+
+        .card.gradient1 { background: var(--gradient1); color: white; }
+        .card.gradient1 .card-value { color: white; }
+        .card.gradient2 { background: var(--gradient3); color: white; }
+        .card.gradient2 .card-value { color: white; }
+
+        .chart-container {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            margin-bottom: 25px;
+        }
+
+        .chart-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+
+        canvas { max-width: 100%; }
+
+        /* =============================================
+           INPUT FORM PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .form-container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .form-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+
+        .form-subtitle { color: #999; margin-bottom: 30px; font-size: 1rem; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .form-group { display: flex; flex-direction: column; }
+
+        .form-group label {
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: var(--dark);
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: 'Poppins', sans-serif;
+            transition: all 0.3s;
+        }
+
+        .form-group textarea { resize: vertical; min-height: 120px; }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(30, 60, 114, 0.05);
+        }
+
+        .slider-container { display: flex; gap: 15px; align-items: center; }
+
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            border-radius: 5px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(30, 60, 114, 0.4);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 10px rgba(30, 60, 114, 0.4);
+        }
+
+        .slider-value {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--primary);
+            min-width: 50px;
+            text-align: right;
+        }
+
+        .btn-submit {
+            background: var(--gradient1);
+            color: white;
+            padding: 16px 50px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+            transition: all 0.3s;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(30, 60, 114, 0.4);
+        }
+
+        /* =============================================
+           ANALYSIS PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .analysis-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 25px;
+        }
+
+        .analysis-section {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .analysis-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            font-weight: 800;
+            margin-bottom: 20px;
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+        }
+
+        .analysis-item {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .analysis-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+        .analysis-label { font-weight: 600; color: #666; font-size: 0.95rem; margin-bottom: 8px; }
+
+        .analysis-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: var(--primary);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--gradient1);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 10px;
+        }
+
+        .status-good    { background: rgba(78, 205, 196, 0.2); color: var(--success); }
+        .status-warning { background: rgba(255, 217, 61, 0.2);  color: #ff9800; }
+        .status-danger  { background: rgba(255, 107, 107, 0.2); color: var(--danger); }
+
+        /* =============================================
+           PROFILE PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .profile-container { max-width: 900px; margin: 0 auto; }
+
+        .profile-header {
+            background: var(--gradient1);
+            color: white;
+            border-radius: 16px;
+            padding: 50px 30px;
+            text-align: center;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+        }
+
+        .profile-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            border: 4px solid white;
+        }
+
+        .profile-name  { font-family: 'Playfair Display', serif; font-size: 2.2rem; font-weight: 900; margin-bottom: 10px; }
+        .profile-email { opacity: 0.9; }
+
+        .profile-sections {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+        }
+
+        .profile-section {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .profile-section h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            font-weight: 800;
+            margin-bottom: 20px;
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+        }
+
+        .profile-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .profile-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .profile-item-label { font-weight: 600; color: #666; }
+        .profile-item-value { font-weight: 700; color: var(--primary); }
+
+        /* =============================================
+           RESULT PAGE  (Code 1 — unchanged)
+        ============================================= */
+        .result-container { max-width: 1200px; margin: 0 auto; }
+
+        .result-header {
+            background: var(--gradient1);
+            color: white;
+            border-radius: 16px;
+            padding: 50px 30px;
+            text-align: center;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+        }
+
+        .result-header h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.8rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+
+        .result-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            color: var(--primary);
+            margin-bottom: 15px;
+        }
+
+        .result-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 3rem;
+            font-weight: 900;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .result-description { color: #666; font-size: 0.95rem; line-height: 1.6; }
+
+        .recommendation-box {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            margin-bottom: 25px;
+        }
+
+        .recommendation-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 20px;
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+        }
+
+        .recommendation-item {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fb;
+            border-radius: 10px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .recommendation-item:last-child { margin-bottom: 0; }
+        .recommendation-icon { font-size: 1.5rem; min-width: 30px; }
+
+        .recommendation-text { flex: 1; }
+
+        .recommendation-text strong {
+            display: block;
+            color: var(--primary);
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+
+        /* =============================================
+           ABOUT PAGE  (added from Code 2)
+        ============================================= */
+        .about-hero {
+            background: var(--gradient1);
+            color: white;
+            border-radius: 16px;
+            padding: 60px 40px;
+            text-align: center;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(30, 60, 114, 0.3);
+        }
+
+        .about-hero h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 15px;
+        }
+
+        .about-hero p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.7;
+        }
+
+        .about-section {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            margin-bottom: 30px;
+        }
+
+        .about-section h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.8rem;
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .about-section p { line-height: 1.8; color: #555; font-size: 1rem; }
+
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        .team-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s;
+            box-shadow: 0 5px 20px rgba(102,126,234,0.3);
+        }
+
+        .team-card:hover { transform: translateY(-10px); box-shadow: 0 15px 40px rgba(102,126,234,0.4); }
+
+        .team-avatar, .faculty-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            border: 4px solid white;
+        }
+
+        .team-name  { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 800; margin-bottom: 8px; }
+        .team-role  { font-size: 0.9rem; opacity: 0.85; margin-bottom: 5px; }
+
+        .faculty-card {
+            background: var(--gradient3);
+            color: white;
+            border-radius: 16px;
+            padding: 40px;
+            text-align: center;
+            margin-top: 30px;
+            box-shadow: 0 10px 30px rgba(245,87,108,0.3);
+        }
+
+        .faculty-name  { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 900; margin-bottom: 10px; }
+        .faculty-title { font-size: 1rem; opacity: 0.9; margin-bottom: 5px; }
+        .faculty-org   { font-size: 0.9rem; opacity: 0.8; }
+
+        /* =============================================
+           ANIMATIONS  (Code 1 — unchanged)
+        ============================================= */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .card { animation: slideIn 0.5s ease; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.7; }
+        }
+
+        .loading { animation: pulse 1.5s ease-in-out infinite; }
+
+        /* =============================================
+           RESPONSIVE  (Code 1 base + chatbot additions)
+        ============================================= */
+        @media (max-width: 768px) {
+            .auth-container  { flex-direction: column; }
+            .auth-left       { padding: 30px 20px; }
+            .auth-left h1    { font-size: 2.5rem; }
+            .dashboard       { flex-direction: column; }
+            .sidebar         { width: 100%; height: auto; position: relative; padding: 20px; }
+            .sidebar-nav     { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+            .sidebar-nav a   { flex: 1; min-width: 120px; }
+            .main-content    { margin-left: 0; padding: 20px; }
+            .topbar          { flex-direction: column; gap: 15px; }
+            .dashboard-grid  { grid-template-columns: 1fr; }
+            .analysis-container { grid-template-columns: 1fr; }
+            .form-grid       { grid-template-columns: 1fr; }
+            .result-grid     { grid-template-columns: 1fr; }
+            .chatbot-container { width: 90vw; right: 5vw; bottom: 20px; height: 500px; }
+            .chatbot-toggle  { right: 20px; bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- =============================================
+         CHATBOT WIDGET  (added from Code 2)
+    ============================================= -->
+    <button class="chatbot-toggle" id="chatbotToggle" onclick="toggleChatbot()" title="Open Health Assistant">💬</button>
+
+    <div class="chatbot-container" id="chatbotContainer">
+        <div class="chatbot-header">
+            <h3><span class="chatbot-header-icon">🤖</span> Health Assistant</h3>
+            <button class="chatbot-close" onclick="closeChatbot()">×</button>
+        </div>
+        <div class="chatbot-messages" id="chatbotMessages">
+            <div class="message bot">
+                <div class="message-avatar">🤖</div>
+                <div class="message-content">
+                    Hi! 👋 I'm your AI Health Assistant. I can answer questions about sleep, stress, and wellness. What would you like to know?
+                </div>
+            </div>
+        </div>
+        <div class="chatbot-input-area">
+            <input type="text" class="chatbot-input" id="chatbotInput"
+                   placeholder="Ask me anything..." onkeypress="handleChatInput(event)">
+            <button class="chatbot-send" onclick="sendChatMessage()">➤</button>
+        </div>
+    </div>
+
+    <!-- =============================================
+         LOGIN PAGE  (Code 1 — unchanged)
+    ============================================= -->
+    <div id="loginPage" class="auth-container">
+        <div class="auth-left">
+            <div>
+                <h1>Sleep &amp; Stress</h1>
+                <p>Take control of your health with advanced analytics and AI-driven insights.</p>
+                <ul class="auth-features">
+                    <li><span class="icon">📊</span><span>Comprehensive Health Analysis</span></li>
+                    <li><span class="icon">🤖</span><span>AI-Powered Predictions</span></li>
+                    <li><span class="icon">💤</span><span>Sleep Quality Tracking</span></li>
+                    <li><span class="icon">😌</span><span>Stress Level Monitoring</span></li>
+                </ul>
+            </div>
+        </div>
+        <div class="auth-right">
+            <div class="auth-form">
+                <div class="auth-tabs">
+                    <button class="active" onclick="switchAuth('login')">Login</button>
+                    <button onclick="switchAuth('signup')">Sign Up</button>
+                </div>
+
+                <div id="loginForm">
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" id="loginEmail" placeholder="your@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="loginPassword" placeholder="••••••••">
+                    </div>
+                    <button class="btn btn-primary" onclick="handleLogin()">Sign In</button>
+                    <div class="auth-footer">
+                        Forgot password? <a onclick="alert('Reset password functionality')">Click here</a>
+                    </div>
+                </div>
+
+                <div id="signupForm" style="display: none;">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="signupName" placeholder="John Doe">
+                    </div>
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" id="signupEmail" placeholder="your@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="signupPassword" placeholder="••••••••">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm Password</label>
+                        <input type="password" id="signupConfirm" placeholder="••••••••">
+                    </div>
+                    <button class="btn btn-primary" onclick="handleSignup()">Create Account</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =============================================
+         MAIN DASHBOARD  (Code 1 base + About nav link added)
+    ============================================= -->
+    <div id="dashboardPage" class="dashboard" style="display: none;">
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">💤 SleepAnalyze</div>
+            <nav class="sidebar-nav">
+                <a class="active" onclick="switchPage('home')">📊 Dashboard</a>
+                <a onclick="switchPage('input')">📝 Health Input</a>
+                <a onclick="switchPage('analysis')">📈 Analysis</a>
+                <a onclick="switchPage('profile')">👤 Profile</a>
+                <a onclick="switchPage('results')">🎯 Results</a>
+                <a onclick="switchPage('about')">ℹ️ About</a><!-- added from Code 2 -->
+                <hr style="margin: 20px 0; opacity: 0.3;">
+                <a onclick="handleLogout()">🚪 Logout</a>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+
+            <!-- HOME PAGE  (Code 1 — unchanged) -->
+            <div id="homePage" class="page active">
+                <div class="topbar">
+                    <h1>Dashboard</h1>
+                    <div class="user-profile">
+                        <div style="text-align: right;">
+                            <div style="font-weight: 700;" id="userDisplayName">User</div>
+                            <div style="font-size: 0.85rem; color: #999;">Active Today</div>
+                        </div>
+                        <div class="user-avatar" id="userAvatarDisplay">U</div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="card gradient1">
+                        <div class="card-icon">💤</div>
+                        <h3>Average Sleep</h3>
+                        <div class="card-value" id="avgSleep">-</div>
+                        <div class="card-subtext">hours per night</div>
+                    </div>
+                    <div class="card gradient2">
+                        <div class="card-icon">😌</div>
+                        <h3>Stress Level</h3>
+                        <div class="card-value" id="stressLevel">-</div>
+                        <div class="card-subtext">out of 10</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">❤️</div>
+                        <h3>Blood Pressure</h3>
+                        <div class="card-value" id="bloodPressure">-</div>
+                        <div class="card-subtext">mmHg</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">⚖️</div>
+                        <h3>BMI Status</h3>
+                        <div class="card-value" id="bmiStatus">-</div>
+                        <div class="card-subtext">Healthy Range</div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h3 class="chart-title">Sleep Quality Overview</h3>
+                    <canvas id="sleepQualityChart" style="height: 300px;"></canvas>
+                </div>
+            </div>
+
+            <!-- INPUT FORM PAGE  (Code 1 — unchanged) -->
+            <div id="inputPage" class="page">
+                <div class="topbar">
+                    <h1>Health &amp; Lifestyle Input</h1>
+                </div>
+                <div class="form-container">
+                    <h2 class="form-title">Enter Your Health Data</h2>
+                    <p class="form-subtitle">Provide accurate information for precise analysis and recommendations</p>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Age (years)</label>
+                            <input type="number" id="age" placeholder="30" min="18" max="120">
+                        </div>
+                        <div class="form-group">
+                            <label>Gender</label>
+                            <select id="gender">
+                                <option>Select Gender</option>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Occupation</label>
+                            <input type="text" id="occupation" placeholder="e.g., Software Engineer">
+                        </div>
+                        <div class="form-group">
+                            <label>Height (cm)</label>
+                            <input type="number" id="height" placeholder="180" min="100" max="250">
+                        </div>
+                        <div class="form-group">
+                            <label>Weight (kg)</label>
+                            <input type="number" id="weight" placeholder="75" min="30" max="300">
+                        </div>
+                        <div class="form-group">
+                            <label>Systolic BP (mmHg)</label>
+                            <input type="number" id="systolicBP" placeholder="120" min="60" max="200">
+                        </div>
+                        <div class="form-group">
+                            <label>Diastolic BP (mmHg)</label>
+                            <input type="number" id="diastolicBP" placeholder="80" min="40" max="130">
+                        </div>
+                        <div class="form-group">
+                            <label>Heart Rate (bpm)</label>
+                            <input type="number" id="heartRate" placeholder="70" min="40" max="150">
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Daily Walk Steps</label>
+                            <input type="number" id="dailyWalk" placeholder="5000" min="0" max="50000">
+                        </div>
+                        <div class="form-group">
+                            <label>Sleep Duration (hours)</label>
+                            <input type="number" id="sleepDuration" placeholder="7" min="1" max="12" step="0.5">
+                        </div>
+                        <div class="form-group">
+                            <label>Quality Sleep (hours)</label>
+                            <input type="number" id="qualitySleep" placeholder="6" min="0" max="12" step="0.5">
+                        </div>
+                        <div class="form-group">
+                            <label>Awake Count</label>
+                            <input type="number" id="awakeCount" placeholder="2" min="0" max="10">
+                        </div>
+                    </div>
+
+                    <div style="background: #f8f9fb; padding: 20px; border-radius: 12px; margin-bottom: 30px;">
+                        <label style="font-weight: 700; color: var(--primary); display: block; margin-bottom: 20px;">
+                            Stress Level: <span id="stressValueDisplay">5</span>/10
+                        </label>
+                        <div class="slider-container">
+                            <input type="range" id="stressSlider" min="1" max="10" value="5" oninput="updateStressDisplay()">
+                        </div>
+                    </div>
+
+                    <div style="background: #f8f9fb; padding: 20px; border-radius: 12px; margin-bottom: 30px;">
+                        <label style="font-weight: 700; color: var(--primary); display: block; margin-bottom: 10px;">Sleep Disorders</label>
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                            <label style="display: flex; gap: 10px; align-items: center; font-weight: 500; margin: 0;">
+                                <input type="checkbox" id="insomnia"> Insomnia
+                            </label>
+                            <label style="display: flex; gap: 10px; align-items: center; font-weight: 500; margin: 0;">
+                                <input type="checkbox" id="sleepApnea"> Sleep Apnea
+                            </label>
+                        </div>
+                    </div>
+
+                    <button class="btn-submit" onclick="submitHealthData()">Submit &amp; Get Results</button>
+                </div>
+            </div>
+
+            <!-- ANALYSIS PAGE  (Code 1 — unchanged, plus radar chart panel added from Code 2) -->
+            <div id="analysisPage" class="page">
+                <div class="topbar">
+                    <h1>Health Analysis</h1>
+                </div>
+                <div class="analysis-container">
+
+                    <!-- Panel 1 — sleep quality (Code 1) -->
+                    <div class="analysis-section">
+                        <h3 class="analysis-title">Sleep Quality Analysis</h3>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Sleep Duration</div>
+                            <div class="analysis-value" id="analysisSleepDuration">-</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="sleepDurationProgress" style="width: 70%"></div>
+                            </div>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Quality Sleep</div>
+                            <div class="analysis-value" id="analysisQualitySleep">-</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="qualitySleepProgress" style="width: 70%"></div>
+                            </div>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Sleep Score</div>
+                            <div class="analysis-value" id="sleepScore">-</div>
+                            <span class="status-badge status-good" id="sleepBadge">Good</span>
+                        </div>
+                    </div>
+
+                    <!-- Panel 2 — stress & mental health (Code 1) -->
+                    <div class="analysis-section">
+                        <h3 class="analysis-title">Stress &amp; Mental Health</h3>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Stress Level</div>
+                            <div class="analysis-value" id="analysisStress">-</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="stressProgress" style="width: 50%; background: #ff9800;"></div>
+                            </div>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Risk Assessment</div>
+                            <div id="riskAssessment">-</div>
+                            <span class="status-badge status-warning" id="riskBadge">Moderate</span>
+                        </div>
+                    </div>
+
+                    <!-- Panel 3 — physical health (Code 1) -->
+                    <div class="analysis-section">
+                        <h3 class="analysis-title">Physical Health Metrics</h3>
+                        <div class="analysis-item">
+                            <div class="analysis-label">BMI</div>
+                            <div class="analysis-value" id="analysisBMI">-</div>
+                            <span class="status-badge status-good" id="bmiBadge">Normal</span>
+                        </div>
+                        <div class="analysis-item">
+                            <div class="analysis-label">Blood Pressure</div>
+                            <div class="analysis-value" id="analysisBP">-</div>
+                            <span class="status-badge status-good" id="bpBadge">Normal</span>
+                        </div>
+                    </div>
+
+                    <!-- Panel 4 — stress radar chart (added from Code 2) -->
+                    <div class="analysis-section">
+                        <h3 class="analysis-title">Stress Factors Breakdown</h3>
+                        <canvas id="stressChart"></canvas>
+                        <div style="margin-top: 20px;">
+                            <div class="analysis-label">Predicted Stress Tomorrow</div>
+                            <div class="analysis-value" style="font-size: 1.5rem; color: #ff9800;">Moderate</div>
+                            <p style="font-size: 0.9rem; color: #666; margin-top: 5px;">
+                                Based on your recorded stress patterns and lifestyle inputs.
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- PROFILE PAGE  (Code 1 — unchanged) -->
+            <div id="profilePage" class="page">
+                <div class="profile-container">
+                    <div class="profile-header">
+                        <div class="profile-avatar" id="profileAvatarDisplay">U</div>
+                        <div class="profile-name"  id="profileName">User Name</div>
+                        <div class="profile-email" id="profileEmail">user@email.com</div>
+                    </div>
+
+                    <div class="profile-sections">
+                        <div class="profile-section">
+                            <h3>Personal Information</h3>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Age</div>
+                                <div class="profile-item-value" id="profileAge">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Gender</div>
+                                <div class="profile-item-value" id="profileGender">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Occupation</div>
+                                <div class="profile-item-value" id="profileOccupation">-</div>
+                            </div>
+                        </div>
+
+                        <div class="profile-section">
+                            <h3>Health Metrics</h3>
+                            <div class="profile-item">
+                                <div class="profile-item-label">BMI</div>
+                                <div class="profile-item-value" id="profileBMI">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Blood Pressure</div>
+                                <div class="profile-item-value" id="profileBP">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Heart Rate</div>
+                                <div class="profile-item-value" id="profileHR">-</div>
+                            </div>
+                        </div>
+
+                        <div class="profile-section">
+                            <h3>Sleep &amp; Stress</h3>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Sleep Duration</div>
+                                <div class="profile-item-value" id="profileSleep">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Stress Level</div>
+                                <div class="profile-item-value" id="profileStress">-</div>
+                            </div>
+                            <div class="profile-item">
+                                <div class="profile-item-label">Sleep Score</div>
+                                <div class="profile-item-value" id="profileSleepScore">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESULTS PAGE  (Code 1 — unchanged) -->
+            <div id="resultsPage" class="page">
+                <div class="result-container">
+                    <div class="result-header">
+                        <h2>Your Sleep &amp; Stress Analysis Results</h2>
+                        <p id="resultDate" style="opacity: 0.9;">Analysis Generated Today</p>
+                    </div>
+
+                    <div class="result-grid">
+                        <div class="result-card">
+                            <h3>Sleep Score</h3>
+                            <div class="result-value" id="resultSleepScore">-</div>
+                            <div class="result-description" id="resultSleepDesc">-</div>
+                        </div>
+                        <div class="result-card">
+                            <h3>Stress Level</h3>
+                            <div class="result-value" id="resultStressValue">-</div>
+                            <div class="result-description" id="resultStressDesc">-</div>
+                        </div>
+                        <div class="result-card">
+                            <h3>Health Status</h3>
+                            <div class="result-value" id="resultHealthStatus">-</div>
+                            <div class="result-description" id="resultHealthDesc">-</div>
+                        </div>
+                    </div>
+
+                    <div class="recommendation-box">
+                        <h3 class="recommendation-title">🎯 Personalized Recommendations</h3>
+                        <div id="recommendationsContainer"></div>
+                    </div>
+
+                    <div class="recommendation-box">
+                        <h3 class="recommendation-title">📊 Key Insights</h3>
+                        <div id="insightsContainer"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ABOUT PAGE  (added from Code 2) -->
+            <div id="aboutPage" class="page">
+                <div class="about-hero">
+                    <h2>Sleep &amp; Stress Analysis</h2>
+                    <p>An advanced system designed to monitor, analyze, and predict sleep patterns and stress levels using modern web technologies and AI principles.</p>
+                </div>
+                <div class="about-section">
+                    <h3>Project Overview</h3>
+                    <p>This project aims to help individuals understand the intricate relationship between their daily habits, sleep quality, and stress levels. By collecting user data and visualizing trends, we empower users to make informed lifestyle changes.</p>
+                </div>
+                <div class="about-section">
+                    <h3>Meet the Team</h3>
+                    <div class="team-grid">
+                        <div class="team-card">
+                            <div class="team-avatar">👨‍💻</div>
+                            <div class="team-name">Arunava Mukhopadhyay</div>
+                            <div class="team-role">Developer</div>
+                            <div style="font-size: 0.8rem; opacity: 0.8;">ID: 23BCE1598</div>
+                        </div>
+                        <div class="team-card">
+                            <div class="team-avatar">👩‍🎨</div>
+                            <div class="team-name">Ishayu Roy</div>
+                            <div class="team-role">Developer</div>
+                            <div style="font-size: 0.8rem; opacity: 0.8;">ID: 23BCE1148</div>
+                        </div>
+                        <div class="team-card">
+                            <div class="team-avatar">👨‍💻</div>
+                            <div class="team-name">Adyant Panigrahi</div>
+                            <div class="team-role">Developer</div>
+                            <div style="font-size: 0.8rem; opacity: 0.8;">ID: 23BCE1068</div>
+                        </div>
+                    </div>
+                    <div class="faculty-card">
+                        <div class="faculty-avatar">🎓</div>
+                        <div class="faculty-name">Dr. Punitha K</div>
+                        <div class="faculty-title">Project Guide &amp; Mentor</div>
+                        <div class="faculty-org">Department of Computer Science</div>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /main-content -->
+    </div><!-- /dashboardPage -->
+
+    <!-- =============================================
+         JAVASCRIPT
+    ============================================= -->
+    <script>
+
+        /* -----------------------------------------------
+           CHATBOT KNOWLEDGE BASE  (from Code 2 — full)
+        ----------------------------------------------- */
+        const chatbotKnowledgeBase = {
+            "how much sleep do i need": "Most adults need 7-9 hours of quality sleep per night. However, individual needs may vary. Children and teenagers typically need more sleep.",
+            "what is rem sleep": "REM (Rapid Eye Movement) sleep is when most dreaming occurs. It's crucial for emotional regulation, memory consolidation, and brain development. A healthy sleep cycle includes 20-25% REM sleep.",
+            "what is deep sleep": "Deep sleep (slow-wave sleep) is essential for physical restoration, immune function, and growth hormone release. Adults typically need 15-30% deep sleep for optimal health.",
+            "how to improve sleep quality": "Try maintaining a consistent sleep schedule, creating a cool dark bedroom, avoiding screens 1 hour before bed, exercising regularly, and limiting caffeine after 2 PM.",
+            "what causes insomnia": "Insomnia can be caused by stress, anxiety, depression, irregular sleep schedules, caffeine, alcohol, medication side effects, or underlying medical conditions.",
+            "is napping healthy": "Short naps (20-30 minutes) can boost alertness and productivity. Longer naps might cause grogginess. Avoid napping late in the day as it can interfere with nighttime sleep.",
+            "what is sleep apnea": "Sleep apnea is a condition where breathing stops and starts during sleep. It can cause poor sleep quality, daytime fatigue, and requires medical evaluation.",
+            "how does caffeine affect sleep": "Caffeine can stay in your system for 5-6 hours. Consuming it late in the day can significantly reduce sleep quality and make falling asleep difficult.",
+            "what is circadian rhythm": "Your circadian rhythm is your body's 24-hour internal clock that regulates sleep-wake cycles, hormone release, and body temperature.",
+            "how to fix jet lag": "Gradually adjust your sleep schedule before travel, get sunlight exposure, avoid caffeine before desired bedtime, and stay hydrated.",
+            "does exercise help sleep": "Yes, regular exercise improves sleep quality and helps you fall asleep faster. However, avoid intense workouts close to bedtime.",
+            "what is sleep debt": "Sleep debt accumulates when you consistently get less sleep than needed. It can affect mood, immunity, and cognitive function.",
+            "how to create a sleep routine": "Establish consistent bedtime and wake time, create a relaxing pre-sleep ritual, keep your bedroom cool and dark, and avoid screens before bed.",
+            "what are sleep stages": "Sleep has 4 stages: 3 non-REM stages (light to deep sleep) and REM sleep. A complete cycle lasts about 90 minutes.",
+            "is alcohol good for sleep": "While alcohol may help you fall asleep initially, it disrupts sleep quality by reducing REM sleep and causing frequent awakenings.",
+            "what causes nightmares": "Nightmares can be triggered by stress, anxiety, certain medications, sleep deprivation, or trauma.",
+            "what is sleep paralysis": "Sleep paralysis occurs when you're awake but can't move. It happens during transitions between sleep stages and is usually harmless.",
+            "how to sleep with a partner": "Maintain open communication, use separate blankets if needed, consider a larger bed, manage snoring issues, and establish bedtime compromises.",
+            "what is sleepwalking": "Sleepwalking is when someone walks or performs activities while sleeping. It's more common in children and can be triggered by stress or sleep deprivation.",
+            "does temperature affect sleep": "Yes, a cool room (around 65-68°F) promotes better sleep. Your body temperature drops naturally when it's time to sleep.",
+            "what is stress": "Stress is your body's response to any demand or threat. While some stress is normal, chronic stress can affect your health.",
+            "what are stress symptoms": "Common symptoms include headaches, muscle tension, fatigue, irritability, difficulty concentrating, and sleep problems.",
+            "how does stress affect health": "Chronic stress can increase blood pressure, weaken immunity, cause weight gain, trigger anxiety, and increase the risk of heart disease.",
+            "what is cortisol": "Cortisol is the primary stress hormone. Elevated levels during the day help you stay alert, but high nighttime levels can disrupt sleep.",
+            "how to reduce stress": "Practice mindfulness, exercise regularly, maintain social connections, take breaks, ensure adequate sleep, and consider meditation.",
+            "what is meditation": "Meditation is a mindfulness practice where you focus on the present moment. It reduces stress, anxiety, and improves emotional regulation.",
+            "does exercise reduce stress": "Yes, exercise releases endorphins (feel-good chemicals) and helps regulate stress hormones. Even 30 minutes daily can be beneficial.",
+            "what is anxiety vs stress": "Stress is a response to external demands, while anxiety is excessive worry about future events. Both can overlap and affect health.",
+            "how to manage work stress": "Set boundaries, take regular breaks, prioritize tasks, communicate with colleagues, and don't hesitate to seek support.",
+            "what is burnout": "Burnout is physical, emotional, and mental exhaustion caused by prolonged stress. It's common in high-stress jobs.",
+            "does breathing help stress": "Yes, deep breathing activates your parasympathetic nervous system, promoting relaxation and reducing stress response.",
+            "what is the fight or flight response": "It's your body's automatic reaction to perceived danger, triggering the release of stress hormones like adrenaline.",
+            "how does sleep deprivation increase stress": "Poor sleep impairs your ability to cope with stress, increases cortisol levels, and makes you more emotionally reactive.",
+            "what is mindfulness": "Mindfulness is present-moment awareness without judgment. It reduces stress and improves emotional resilience.",
+            "does music help with stress": "Yes, calming music can lower heart rate, reduce cortisol, and promote relaxation.",
+            "what is progressive muscle relaxation": "A technique where you tense and release muscle groups to reduce physical tension and stress.",
+            "how does nature reduce stress": "Time in nature lowers cortisol, reduces blood pressure, and promotes mental clarity and emotional well-being.",
+            "what are stress triggers": "Common triggers include work deadlines, relationship conflicts, financial worries, health concerns, and major life changes.",
+            "how long does stress last": "Acute stress lasts minutes to hours, while chronic stress persists for weeks or longer if not addressed.",
+            "when should i seek professional help for stress": "Consider professional help if stress interferes with daily life, relationships, work, or if you have persistent anxiety or depression.",
+            "how does stress affect sleep": "Stress increases cortisol and adrenaline, making it harder to fall asleep and causing frequent awakenings.",
+            "how does poor sleep increase stress": "Sleep deprivation impairs your prefrontal cortex, reducing stress resilience and emotional regulation.",
+            "can stress cause nightmares": "Yes, stress and anxiety often trigger more vivid and disturbing dreams.",
+            "how is circadian rhythm affected by stress": "Chronic stress can disrupt your circadian rhythm, making sleep timing irregular.",
+            "what is the sleep-stress cycle": "Poor sleep increases stress, and stress disrupts sleep, creating a harmful cycle.",
+            "how to break the sleep-stress cycle": "Improve sleep hygiene, practice stress-reduction techniques, exercise, and maintain a consistent schedule.",
+            "does stress cause insomnia": "Yes, stress-induced insomnia is very common, especially before important events.",
+            "how to sleep despite stress": "Try relaxation techniques, journaling worries, meditation, and maintaining a calming bedtime routine.",
+            "what is cognitive behavioral therapy for insomnia": "CBT-I is an evidence-based treatment that addresses thought patterns and behaviors affecting sleep.",
+            "how does relaxation improve sleep": "Relaxation activates your parasympathetic nervous system, lowering heart rate and promoting sleep readiness.",
+            "what is a healthy lifestyle": "It includes regular exercise, balanced nutrition, adequate sleep, stress management, and avoiding harmful substances.",
+            "how much water should i drink": "Most adults should drink 8-10 glasses (64-80 ounces) daily, but individual needs vary based on activity and climate.",
+            "what foods promote sleep": "Foods rich in magnesium (almonds, spinach), tryptophan (turkey, cheese), and complex carbs support better sleep.",
+            "what foods disrupt sleep": "Spicy foods, high-fat foods, chocolate, and foods with added sugars close to bedtime can interfere with sleep.",
+            "does exercise timing matter": "Morning or afternoon exercise is ideal. Intense workouts near bedtime may keep you alert.",
+            "how often should i exercise": "Aim for 150 minutes of moderate aerobic activity or 75 minutes of vigorous activity weekly.",
+            "what is a balanced diet": "Include fruits, vegetables, lean proteins, whole grains, and healthy fats in appropriate portions.",
+            "how does nutrition affect sleep": "Poor nutrition can cause nutrient deficiencies affecting sleep quality. A balanced diet supports better sleep.",
+            "what is the optimal sleep environment": "Cool (65-68°F), dark, quiet, and comfortable with good bedding.",
+            "how does light affect sleep": "Blue light (from screens) suppresses melatonin, making it harder to fall asleep.",
+            "what is melatonin": "A hormone that regulates sleep-wake cycles. Its production is suppressed by light and enhanced by darkness.",
+            "should i use sleeping pills": "Consult a doctor. Short-term use may help, but addressing underlying causes is important.",
+            "what is sleep hygiene": "Practices that promote consistent, quality sleep, including routine, environment, and pre-sleep habits.",
+            "how does age affect sleep": "Sleep needs remain constant, but sleep patterns change with age. Older adults may sleep lighter and experience more disruptions.",
+            "does gender affect sleep": "Hormonal changes during menstrual cycle and menopause can affect women's sleep.",
+            "what causes daytime fatigue": "Sleep deprivation, sleep disorders, poor nutrition, dehydration, or underlying health conditions.",
+            "how to boost energy naturally": "Maintain sleep schedule, exercise regularly, eat balanced meals, stay hydrated, and get morning sunlight.",
+            "what is sleep hygiene checklist": "Consistent bedtime, cool room, no screens 1 hour before bed, regular exercise, limited caffeine, and a relaxing routine.",
+            "how does caffeine work": "Caffeine blocks adenosine (sleep chemical), keeping you alert. Effects peak at 30-60 minutes and last 5-6 hours.",
+            "what are natural sleep aids": "Chamomile tea, valerian root, lavender, and magnesium supplements can promote sleep naturally.",
+            "what is overall health": "A state of physical, mental, and emotional well-being, not just the absence of disease.",
+            "how to maintain good health": "Regular exercise, balanced diet, adequate sleep, stress management, social connections, and regular check-ups.",
+            "what is preventive health care": "Taking steps to prevent disease through lifestyle and regular screenings.",
+            "when should i see a doctor": "For persistent symptoms, unexplained changes, or if health concerns interfere with daily life.",
+            "what is a healthy weight": "Varies by height, age, and muscle mass. BMI is one indicator, but consult a doctor for personalized guidance.",
+            "how does stress impact immune function": "Chronic stress weakens immunity, making you more susceptible to infections.",
+            "what are the benefits of sleep": "Sleep restores energy, consolidates memory, supports immune function, and regulates hormones.",
+            "how to create healthy habits": "Start small, be consistent, track progress, celebrate wins, and adjust as needed.",
+            "what is holistic health": "Addressing physical, mental, emotional, and spiritual aspects for overall well-being.",
+            "how does social connection affect health": "Strong relationships reduce stress, boost immunity, and increase longevity.",
+            "what is mental health": "Your psychological and emotional well-being. It's as important as physical health.",
+            "how to improve mental health": "Therapy, meditation, exercise, social connection, and addressing underlying issues.",
+            "what is wellness": "A state of optimal physical and mental health achieved through balance and healthy choices.",
+            "when to seek mental health support": "If experiencing persistent sadness, anxiety, stress, or if mental health affects daily functioning.",
+            "hello": "Hi! 👋 How can I help you with your sleep, stress, or wellness today?",
+            "hi": "Hello! What would you like to know about sleep or stress management?",
+            "hey": "Hey there! How can I assist you with your health today?",
+            "what can you help with": "I can answer questions about sleep quality, stress management, circadian rhythms, sleep disorders, nutrition, exercise, and overall wellness!",
+            "default": "That's a great question! While I can provide general information about sleep and stress, I recommend consulting a healthcare professional for personalized medical advice. Is there anything specific about sleep or stress I can help clarify?"
+        };
+
+        /* -----------------------------------------------
+           CHATBOT FUNCTIONS  (from Code 2)
+        ----------------------------------------------- */
+        function toggleChatbot() {
+            const container = document.getElementById('chatbotContainer');
+            const toggle   = document.getElementById('chatbotToggle');
+            container.classList.toggle('active');
+            toggle.classList.toggle('hidden');
+        }
+
+        function closeChatbot() {
+            document.getElementById('chatbotContainer').classList.remove('active');
+            document.getElementById('chatbotToggle').classList.remove('hidden');
+        }
+
+        function sendChatMessage() {
+            const input   = document.getElementById('chatbotInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            input.value = '';
+
+            showTypingIndicator();
+            setTimeout(() => {
+                removeTypingIndicator();
+                addMessage(getAIResponse(message), 'bot');
+            }, 600);
+        }
+
+        function handleChatInput(event) {
+            if (event.key === 'Enter') sendChatMessage();
+        }
+
+        function addMessage(text, sender) {
+            const container  = document.getElementById('chatbotMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + sender;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.textContent = sender === 'user' ? '👤' : '🤖';
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+            content.textContent = text;
+
+            if (sender === 'bot') {
+                messageDiv.appendChild(avatar);
+                messageDiv.appendChild(content);
+            } else {
+                messageDiv.appendChild(content);
+                messageDiv.appendChild(avatar);
+            }
+
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chatbotMessages');
+            const div = document.createElement('div');
+            div.className = 'message bot';
+            div.id = 'typingIndicator';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.textContent = '🤖';
+
+            const ind = document.createElement('div');
+            ind.className = 'typing-indicator';
+            ind.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+
+            div.appendChild(avatar);
+            div.appendChild(ind);
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typingIndicator');
+            if (el) el.remove();
+        }
+
+        function getAIResponse(userInput) {
+            const input = userInput.toLowerCase().trim();
+
+            if (chatbotKnowledgeBase[input]) return chatbotKnowledgeBase[input];
+
+            for (let key in chatbotKnowledgeBase) {
+                if (key === 'default') continue;
+                if (input.includes(key) || key.includes(input)) return chatbotKnowledgeBase[key];
+            }
+
+            const keywords = ['sleep','stress','rem','caffeine','melatonin','insomnia','apnea',
+                              'meditation','exercise','fatigue','anxiety','health','diet',
+                              'nutrition','circadian','cortisol','burnout','nap','dream'];
+            for (let kw of keywords) {
+                if (input.includes(kw)) {
+                    for (let key in chatbotKnowledgeBase) {
+                        if (key !== 'default' && key.includes(kw)) return chatbotKnowledgeBase[key];
+                    }
+                }
+            }
+
+            return chatbotKnowledgeBase["default"];
+        }
+
+        /* -----------------------------------------------
+           GLOBAL STATE  (Code 1 — unchanged)
+        ----------------------------------------------- */
+        let currentUser    = null;
+        let healthData     = null;
+        let analysisResults = null;
+
+        /* -----------------------------------------------
+           AUTHENTICATION  (Code 1 — unchanged)
+        ----------------------------------------------- */
+        function switchAuth(tab) {
+            const loginForm  = document.getElementById('loginForm');
+            const signupForm = document.getElementById('signupForm');
+            const tabs = document.querySelectorAll('.auth-tabs button');
+            tabs.forEach(t => t.classList.remove('active'));
+
+            if (tab === 'login') {
+                loginForm.style.display  = 'block';
+                signupForm.style.display = 'none';
+                tabs[0].classList.add('active');
+            } else {
+                loginForm.style.display  = 'none';
+                signupForm.style.display = 'block';
+                tabs[1].classList.add('active');
+            }
+        }
+
+        function handleLogin() {
+            const email    = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            if (!email || !password) { alert('Please fill all fields'); return; }
+            currentUser = { name: email.split('@')[0], email: email, avatar: email[0].toUpperCase() };
+            showDashboard();
+        }
+
+        function handleSignup() {
+            const name     = document.getElementById('signupName').value;
+            const email    = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const confirm  = document.getElementById('signupConfirm').value;
+            if (!name || !email || !password || !confirm) { alert('Please fill all fields'); return; }
+            if (password !== confirm) { alert('Passwords do not match'); return; }
+            currentUser = { name: name, email: email, avatar: name[0].toUpperCase() };
+            showDashboard();
+        }
+
+        function showDashboard() {
+            document.getElementById('loginPage').style.display     = 'none';
+            document.getElementById('dashboardPage').style.display = 'flex';
+
+            document.getElementById('userDisplayName').textContent  = currentUser.name;
+            document.getElementById('userAvatarDisplay').textContent = currentUser.avatar;
+            document.getElementById('profileAvatarDisplay').textContent = currentUser.avatar;
+            document.getElementById('profileName').textContent  = currentUser.name;
+            document.getElementById('profileEmail').textContent = currentUser.email;
+
+            // Render charts after login
+            renderDashboardChart();
+            renderStressRadarChart();
+        }
+
+        function handleLogout() {
+            if (confirm('Are you sure you want to logout?')) {
+                document.getElementById('loginPage').style.display     = 'flex';
+                document.getElementById('dashboardPage').style.display = 'none';
+                currentUser     = null;
+                healthData      = null;
+                analysisResults = null;
+            }
+        }
+
+        /* -----------------------------------------------
+           PAGE NAVIGATION  (Code 1 + 'about' page added)
+        ----------------------------------------------- */
+        function switchPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.sidebar-nav a').forEach(n => n.classList.remove('active'));
+
+            const pageMap = { home: 0, input: 1, analysis: 2, profile: 3, results: 4, about: 5 };
+            document.getElementById(page + 'Page').classList.add('active');
+
+            const links = document.querySelectorAll('.sidebar-nav a');
+            if (pageMap[page] !== undefined) links[pageMap[page]].classList.add('active');
+
+            if (page === 'profile') updateProfilePage();
+            if (page === 'results' && analysisResults) displayResults();
+        }
+
+        function updateStressDisplay() {
+            document.getElementById('stressValueDisplay').textContent =
+                document.getElementById('stressSlider').value;
+        }
+
+        /* -----------------------------------------------
+           HEALTH DATA SUBMISSION  (Code 1 — unchanged)
+        ----------------------------------------------- */
+        function submitHealthData() {
+            healthData = {
+                age:         parseInt(document.getElementById('age').value),
+                gender:      document.getElementById('gender').value,
+                occupation:  document.getElementById('occupation').value,
+                height:      parseInt(document.getElementById('height').value),
+                weight:      parseInt(document.getElementById('weight').value),
+                systolicBP:  parseInt(document.getElementById('systolicBP').value),
+                diastolicBP: parseInt(document.getElementById('diastolicBP').value),
+                heartRate:   parseInt(document.getElementById('heartRate').value),
+                dailyWalk:   parseInt(document.getElementById('dailyWalk').value),
+                sleepDuration: parseFloat(document.getElementById('sleepDuration').value),
+                qualitySleep:  parseFloat(document.getElementById('qualitySleep').value),
+                awakeCount:    parseInt(document.getElementById('awakeCount').value),
+                stressLevel:   parseInt(document.getElementById('stressSlider').value),
+                hasInsomnia:   document.getElementById('insomnia').checked,
+                hasSleepApnea: document.getElementById('sleepApnea').checked
+            };
+
+            if (!healthData.age || !healthData.gender || !healthData.height || !healthData.weight) {
+                alert('Please fill all required fields');
+                return;
+            }
+
+            calculateAnalysis();
+            switchPage('results');
+        }
+
+        function calculateAnalysis() {
+            const h   = healthData.height / 100;
+            const bmi = (healthData.weight / (h * h)).toFixed(1);
+
+            let sleepScore = 50;
+            sleepScore += (healthData.sleepDuration / 8) * 30;
+            sleepScore += (healthData.qualitySleep / healthData.sleepDuration) * 20;
+            sleepScore -= healthData.awakeCount * 5;
+            sleepScore  = Math.min(100, Math.max(0, sleepScore));
+
+            let healthStatus = 'Good';
+            if      (sleepScore < 50) healthStatus = 'Poor';
+            else if (sleepScore < 70) healthStatus = 'Fair';
+            else if (sleepScore < 85) healthStatus = 'Good';
+            else                      healthStatus = 'Excellent';
+
+            let bmiCategory = 'Normal';
+            if      (bmi < 18.5) bmiCategory = 'Underweight';
+            else if (bmi < 25)   bmiCategory = 'Normal';
+            else if (bmi < 30)   bmiCategory = 'Overweight';
+            else                 bmiCategory = 'Obese';
+
+            let bpStatus = 'Normal';
+            if      (healthData.systolicBP >= 140 || healthData.diastolicBP >= 90) bpStatus = 'High';
+            else if (healthData.systolicBP >= 130 || healthData.diastolicBP >= 80) bpStatus = 'Elevated';
+
+            analysisResults = {
+                bmi:          bmi,
+                bmiCategory:  bmiCategory,
+                sleepScore:   Math.round(sleepScore),
+                stressLevel:  healthData.stressLevel,
+                healthStatus: healthStatus,
+                bpStatus:     bpStatus
+            };
+
+            updateDashboard();
+            updateAnalysisPage();
+        }
+
+        function updateDashboard() {
+            document.getElementById('avgSleep').textContent     = healthData.sleepDuration.toFixed(1);
+            document.getElementById('stressLevel').textContent  = healthData.stressLevel;
+            document.getElementById('bloodPressure').textContent = `${healthData.systolicBP}/${healthData.diastolicBP}`;
+            document.getElementById('bmiStatus').textContent    = analysisResults.bmiCategory;
+        }
+
+        function updateAnalysisPage() {
+            document.getElementById('analysisSleepDuration').textContent = healthData.sleepDuration.toFixed(1) + 'h';
+            document.getElementById('analysisQualitySleep').textContent  = healthData.qualitySleep.toFixed(1) + 'h';
+            document.getElementById('sleepScore').textContent            = analysisResults.sleepScore;
+            document.getElementById('analysisStress').textContent        = healthData.stressLevel + '/10';
+            document.getElementById('analysisBMI').textContent           = analysisResults.bmi;
+            document.getElementById('analysisBP').textContent            = `${healthData.systolicBP}/${healthData.diastolicBP}`;
+
+            const sc  = analysisResults.sleepScore;
+            const cls = sc > 70 ? 'status-good' : sc > 50 ? 'status-warning' : 'status-danger';
+            const lbl = sc > 70 ? 'Good'        : sc > 50 ? 'Fair'           : 'Poor';
+            document.getElementById('sleepBadge').className  = 'status-badge ' + cls;
+            document.getElementById('sleepBadge').textContent = lbl;
+        }
+
+        function updateProfilePage() {
+            if (!healthData) return;
+            document.getElementById('profileAge').textContent        = healthData.age;
+            document.getElementById('profileGender').textContent     = healthData.gender.charAt(0).toUpperCase() + healthData.gender.slice(1);
+            document.getElementById('profileOccupation').textContent = healthData.occupation || '-';
+            document.getElementById('profileBMI').textContent        = analysisResults?.bmi + ' (' + analysisResults?.bmiCategory + ')';
+            document.getElementById('profileBP').textContent         = `${healthData.systolicBP}/${healthData.diastolicBP} mmHg`;
+            document.getElementById('profileHR').textContent         = healthData.heartRate + ' bpm';
+            document.getElementById('profileSleep').textContent      = healthData.sleepDuration + ' hours';
+            document.getElementById('profileStress').textContent     = healthData.stressLevel + '/10';
+            document.getElementById('profileSleepScore').textContent = analysisResults?.sleepScore || '-';
+        }
+
+        function displayResults() {
+            if (!analysisResults) return;
+
+            document.getElementById('resultSleepScore').textContent = analysisResults.sleepScore;
+            document.getElementById('resultSleepDesc').textContent  =
+                analysisResults.sleepScore > 70 ? 'Your sleep quality is excellent. Keep it up!' :
+                analysisResults.sleepScore > 50 ? 'Your sleep could be improved with lifestyle changes.' :
+                'Your sleep quality needs significant improvement.';
+
+            document.getElementById('resultStressValue').textContent = healthData.stressLevel + '/10';
+            document.getElementById('resultStressDesc').textContent  =
+                healthData.stressLevel < 4 ? 'Your stress levels are well managed.' :
+                healthData.stressLevel < 7 ? 'Moderate stress detected. Consider relaxation techniques.' :
+                'High stress detected. Professional support may be beneficial.';
+
+            document.getElementById('resultHealthStatus').textContent = analysisResults.healthStatus;
+            document.getElementById('resultHealthDesc').textContent   =
+                analysisResults.healthStatus === 'Excellent' ? 'You are in excellent health!' :
+                analysisResults.healthStatus === 'Good'      ? 'Your health is good. Maintain current habits.' :
+                'Focus on improving your health metrics.';
+
+            generateRecommendations();
+            generateInsights();
+        }
+
+        function generateRecommendations() {
+            const recommendations = [];
+
+            if (healthData.sleepDuration < 7)
+                recommendations.push({ title: 'Increase Sleep Duration',
+                    text: 'Try to sleep 7-9 hours per night. This is crucial for physical recovery and mental health.' });
+
+            if (healthData.stressLevel > 6)
+                recommendations.push({ title: 'Stress Management',
+                    text: 'Practice meditation, yoga, or deep breathing exercises for 15-20 minutes daily.' });
+
+            if (analysisResults.bmiCategory !== 'Normal')
+                recommendations.push({ title: 'Weight Management',
+                    text: 'Engage in regular exercise and maintain a balanced diet. Aim for 30 minutes of exercise daily.' });
+
+            if (healthData.dailyWalk < 5000)
+                recommendations.push({ title: 'Increase Physical Activity',
+                    text: 'Try to walk at least 10,000 steps daily. This improves sleep and reduces stress.' });
+
+            if (healthData.qualitySleep < healthData.sleepDuration * 0.8)
+                recommendations.push({ title: 'Improve Sleep Quality',
+                    text: 'Avoid screens 1 hour before bed, keep your bedroom cool, and maintain a consistent sleep schedule.' });
+
+            if (healthData.hasInsomnia || healthData.hasSleepApnea)
+                recommendations.push({ title: 'Sleep Disorder Management',
+                    text: 'Consult with a sleep specialist for proper diagnosis and treatment options.' });
+
+            document.getElementById('recommendationsContainer').innerHTML =
+                recommendations.map(r => `
+                    <div class="recommendation-item">
+                        <div class="recommendation-icon">✓</div>
+                        <div class="recommendation-text">
+                            <strong>${r.title}</strong>${r.text}
+                        </div>
+                    </div>`).join('');
+        }
+
+        function generateInsights() {
+            const insights = [];
+
+            const ratio = (healthData.qualitySleep / healthData.sleepDuration * 100).toFixed(0);
+            insights.push({ title: 'Sleep Quality Ratio',
+                text: `${ratio}% of your sleep time is quality sleep. Aim for over 85%.` });
+
+            const impact = healthData.stressLevel > 7 ? 'significantly affecting' :
+                           healthData.stressLevel > 4 ? 'moderately affecting' : 'minimally affecting';
+            insights.push({ title: 'Stress Impact',
+                text: `Your stress level is ${impact} your sleep quality and overall health.` });
+
+            if (healthData.awakeCount > 2)
+                insights.push({ title: 'Sleep Fragmentation',
+                    text: `You wake up ${healthData.awakeCount} times per night. This disrupts sleep continuity.` });
+
+            insights.push({ title: 'BMI Status',
+                text: analysisResults.bmiCategory !== 'Normal'
+                    ? 'Your BMI indicates potential health risks.'
+                    : 'Your BMI is within healthy range.' });
+
+            document.getElementById('insightsContainer').innerHTML =
+                insights.map(i => `
+                    <div class="recommendation-item">
+                        <div class="recommendation-icon">💡</div>
+                        <div class="recommendation-text">
+                            <strong>${i.title}</strong>${i.text}
+                        </div>
+                    </div>`).join('');
+        }
+
+        /* -----------------------------------------------
+           CHARTS  (Code 1 had empty load listener — now
+           populated with Code 2's implementations)
+        ----------------------------------------------- */
+        let dashChartInstance  = null;
+        let radarChartInstance = null;
+
+        function renderDashboardChart() {
+            if (dashChartInstance) { dashChartInstance.destroy(); }
+            const ctx = document.getElementById('sleepQualityChart').getContext('2d');
+            dashChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [
+                        {
+                            label: 'Sleep Hours',
+                            data: [7, 6.5, 8, 7.5, 6, 8.5, 9],
+                            borderColor: '#1e3c72',
+                            backgroundColor: 'rgba(30, 60, 114, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#1e3c72',
+                            pointRadius: 5,
+                            pointHoverRadius: 8
+                        },
+                        {
+                            label: 'Stress Level',
+                            data: [4, 5, 3, 4, 7, 2, 2],
+                            borderColor: '#ff6b6b',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            borderDash: [5, 5],
+                            pointBackgroundColor: '#ff6b6b',
+                            pointRadius: 5,
+                            pointHoverRadius: 8
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'top' } },
+                    scales:  { y: { beginAtZero: true, max: 12 } }
+                }
+            });
+        }
+
+        function renderStressRadarChart() {
+            if (radarChartInstance) { radarChartInstance.destroy(); }
+            const ctx = document.getElementById('stressChart').getContext('2d');
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Work', 'Social', 'Health', 'Finance', 'Family'],
+                    datasets: [{
+                        label: 'Stress Contributors',
+                        data: [8, 3, 5, 4, 2],
+                        backgroundColor: 'rgba(255, 107, 107, 0.2)',
+                        borderColor: '#ff6b6b',
+                        pointBackgroundColor: '#ff6b6b',
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    elements: { line: { borderWidth: 3 } }
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>
